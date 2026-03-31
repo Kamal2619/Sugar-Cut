@@ -541,10 +541,12 @@
     .ring-container { width: 100px; height: 100px; }
   }
 </style>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 </head>
 <body>
 
-<!-- ── SETUP SCREEN ── -->
 <div id="setup-screen">
   <div class="setup-card">
     <div class="setup-logo">Sugar<span>Cut</span></div>
@@ -589,10 +591,8 @@
   </div>
 </div>
 
-<!-- ── MAIN APP ── -->
 <div id="app">
 
-  <!-- Header -->
   <div class="app-header">
     <div class="header-top">
       <div>
@@ -636,7 +636,6 @@
     </div>
   </div>
 
-  <!-- Tabs -->
   <div class="tabs">
     <div class="tab active" onclick="showTab('log')">📋 Today</div>
     <div class="tab" onclick="showTab('history')">📊 History</div>
@@ -644,7 +643,6 @@
     <div class="tab" onclick="showTab('settings')">⚙️ Settings</div>
   </div>
 
-  <!-- ── TODAY TAB ── -->
   <div id="tab-log" class="panel active">
 
     <div class="log-form">
@@ -668,7 +666,6 @@
     </div>
   </div>
 
-  <!-- ── HISTORY TAB ── -->
   <div id="tab-history" class="panel">
     <div class="chart-wrap">
       <p class="section-title" style="margin-bottom:0">7-day overview</p>
@@ -678,12 +675,10 @@
     <div id="history-list"></div>
   </div>
 
-  <!-- ── INSIGHTS TAB ── -->
   <div id="tab-insights" class="panel">
     <div id="insights-list"></div>
   </div>
 
-  <!-- ── SETTINGS TAB ── -->
   <div id="tab-settings" class="panel">
     <div class="settings-card">
       <p class="section-title" style="margin-bottom:12px">Profile</p>
@@ -703,7 +698,7 @@
     <div class="settings-card">
       <p class="section-title" style="margin-bottom:12px">About SugarCut</p>
       <p style="font-size:.85rem;color:var(--text-muted);line-height:1.7">
-        All data is stored <strong>locally in your browser</strong> — nothing is sent anywhere.
+        All data is stored securely in your cloud database.
         Works offline. Designed to help you reduce added sugar gradually and sustainably.
         <br><br>
         <strong>Guidelines used:</strong><br>
@@ -720,10 +715,14 @@
 
 </div>
 
-<!-- Toast -->
 <div class="toast" id="toast"></div>
 
 <script>
+// ── SUPABASE SETUP ──
+const supabaseUrl = 'https://lcdbxcgykwyvfudqnqwa.supabase.co';
+const supabaseKey = 'sb_publishable_abhoXb2B0-k-C2fxvYGRfg_Ih1hq8GR';
+const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
 // ── STATE ──
 let state = {
   name: '',
@@ -748,11 +747,44 @@ const QUICK_FOODS = [
   { name: 'Dark choc 30g', sugar: 8 },
 ];
 
-// ── STORAGE ──
-function save() { localStorage.setItem('sugarcut_v2', JSON.stringify(state)); }
-function load() {
-  const raw = localStorage.getItem('sugarcut_v2');
-  if (raw) { try { state = { ...state, ...JSON.parse(raw) }; } catch(e){} }
+// ── DATABASE FUNCTIONS ──
+async function load() {
+  try {
+    // 1. Fetch Profile
+    const { data: profile } = await supabase.from('profile').select('*').limit(1).single();
+    if (profile) {
+      state.name = profile.name;
+      state.goal = profile.daily_goal;
+      state.streak = profile.streak;
+      state.lastStreakDate = profile.last_streak_date;
+    }
+
+    // 2. Fetch all logs
+    const { data: logs } = await supabase.from('sugar_logs').select('*').order('time', { ascending: false });
+    
+    state.entries = {};
+    if (logs) {
+      logs.forEach(log => {
+        if (!state.entries[log.log_date]) state.entries[log.log_date] = [];
+        state.entries[log.log_date].push({
+          id: log.id,
+          name: log.food_name,
+          sugar: log.sugar_amount,
+          qty: log.quantity,
+          time: log.time
+        });
+      });
+    }
+
+    // Boot app if name exists
+    if (state.name) {
+      document.getElementById('setup-screen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      initApp();
+    }
+  } catch (err) {
+    console.error("Error loading data:", err);
+  }
 }
 
 // ── DATE ──
@@ -776,7 +808,7 @@ function selectPreset(el) {
   }
 }
 
-function startApp() {
+async function startApp() {
   const name = document.getElementById('setup-name').value.trim();
   if (!name) { alert('Please enter your name 😊'); return; }
   let goal = selectedGoal;
@@ -784,9 +816,13 @@ function startApp() {
     goal = parseInt(document.getElementById('custom-goal-val').value);
     if (!goal || goal < 5) { alert('Please enter a valid goal (5-200g)'); return; }
   }
+  
   state.name = name;
   state.goal = goal;
-  save();
+
+  // Insert profile into database
+  await supabase.from('profile').insert([{ name: name, daily_goal: goal }]);
+
   document.getElementById('setup-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
   initApp();
@@ -810,7 +846,7 @@ function updateGreeting() {
   document.getElementById('time-greet').textContent = g;
 }
 
-function updateStreak() {
+async function updateStreak() {
   const t = today();
   const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0,10);
   const todayOk = totalSugar(todayEntries()) <= state.goal;
@@ -823,7 +859,9 @@ function updateStreak() {
       state.streak = 1;
     }
     state.lastStreakDate = t;
-    save();
+    
+    // Update DB
+    await supabase.from('profile').update({ streak: state.streak, last_streak_date: t }).eq('name', state.name);
   }
 }
 
@@ -867,45 +905,61 @@ function renderQuickChips() {
   ).join('');
 }
 
-function quickAdd(name, sugar) {
-  const id = Date.now();
-  const entry = { id, name, sugar, qty: '', time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) };
-  if (!state.entries[today()]) state.entries[today()] = [];
-  state.entries[today()].push(entry);
-  save();
-  updateStreak();
-  renderHeader();
-  renderLog();
-  renderHistory();
-  renderInsights();
-  toast(`Added ${name} — ${sugar}g sugar`);
+async function quickAdd(name, sugar) {
+  const d = today();
+  const t = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  
+  const { data, error } = await supabase.from('sugar_logs').insert([
+    { log_date: d, time: t, food_name: name, sugar_amount: sugar, quantity: '' }
+  ]).select();
+
+  if (!error && data) {
+    if (!state.entries[d]) state.entries[d] = [];
+    state.entries[d].push({ id: data[0].id, name, sugar, qty: '', time: t });
+    
+    updateStreak();
+    renderHeader();
+    renderLog();
+    renderHistory();
+    renderInsights();
+    toast(`Added ${name} — ${sugar}g sugar`);
+  }
 }
 
-function addEntry() {
+async function addEntry() {
   const name = document.getElementById('food-name').value.trim();
   const sugar = parseFloat(document.getElementById('food-sugar').value);
   const qty = document.getElementById('food-qty').value;
   if (!name) { toast('Please enter a food name'); return; }
   if (isNaN(sugar) || sugar < 0) { toast('Please enter a valid sugar amount'); return; }
-  const id = Date.now();
-  const entry = { id, name, sugar, qty, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) };
-  if (!state.entries[today()]) state.entries[today()] = [];
-  state.entries[today()].push(entry);
-  save();
-  document.getElementById('food-name').value = '';
-  document.getElementById('food-sugar').value = '';
-  document.getElementById('food-qty').value = '';
-  updateStreak();
-  renderHeader();
-  renderLog();
-  renderHistory();
-  renderInsights();
-  toast(`Logged ${name} — ${sugar}g sugar 🍃`);
+
+  const d = today();
+  const t = new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+
+  const { data, error } = await supabase.from('sugar_logs').insert([
+    { log_date: d, time: t, food_name: name, sugar_amount: sugar, quantity: qty }
+  ]).select();
+
+  if (!error && data) {
+    if (!state.entries[d]) state.entries[d] = [];
+    state.entries[d].push({ id: data[0].id, name, sugar, qty, time: t });
+    
+    document.getElementById('food-name').value = '';
+    document.getElementById('food-sugar').value = '';
+    document.getElementById('food-qty').value = '';
+    
+    updateStreak();
+    renderHeader();
+    renderLog();
+    renderHistory();
+    renderInsights();
+    toast(`Logged ${name} — ${sugar}g sugar 🍃`);
+  }
 }
 
-function deleteEntry(id) {
+async function deleteEntry(id) {
+  await supabase.from('sugar_logs').delete().eq('id', id);
   state.entries[today()] = (state.entries[today()] || []).filter(e => e.id !== id);
-  save();
   renderHeader();
   renderLog();
   renderHistory();
@@ -927,7 +981,7 @@ function renderLog() {
         <div class="entry-meta">${e.time}${e.qty ? ' · ' + e.qty + (isNaN(e.qty) ? '' : 'ml/g') : ''}</div>
       </div>
       <div class="entry-sugar">${parseFloat(e.sugar).toFixed(1)}g</div>
-      <button class="entry-delete" onclick="deleteEntry(${e.id})" title="Remove">✕</button>
+      <button class="entry-delete" onclick="deleteEntry('${e.id}')" title="Remove">✕</button>
     </div>
   `).join('');
 }
@@ -1052,14 +1106,18 @@ function loadSettings() {
   document.getElementById('set-name').value = state.name;
   document.getElementById('set-goal').value = state.goal;
 }
-function saveSettings() {
+async function saveSettings() {
   const n = document.getElementById('set-name').value.trim();
   const g = parseInt(document.getElementById('set-goal').value);
   if (!n) { toast('Name cannot be empty'); return; }
   if (!g || g < 5 || g > 200) { toast('Goal must be between 5-200g'); return; }
+  
   state.name = n;
   state.goal = g;
-  save();
+  
+  // Update DB
+  await supabase.from('profile').update({ name: n, daily_goal: g }).eq('name', state.name); 
+  
   renderHeader();
   toast('Settings saved ✓');
 }
@@ -1096,19 +1154,15 @@ function exportData() {
   toast('Data exported 📤');
 }
 
-function resetAll() {
-  if (!confirm('This will delete ALL your SugarCut data. Are you sure?')) return;
-  localStorage.removeItem('sugarcut_v2');
+async function resetAll() {
+  if (!confirm('This will delete ALL your SugarCut data from the cloud. Are you sure?')) return;
+  await supabase.from('sugar_logs').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+  await supabase.from('profile').delete().neq('id', '00000000-0000-0000-0000-000000000000');
   location.reload();
 }
 
 // ── BOOT ──
 load();
-if (state.name) {
-  document.getElementById('setup-screen').style.display = 'none';
-  document.getElementById('app').style.display = 'block';
-  initApp();
-}
 </script>
 </body>
 </html>
