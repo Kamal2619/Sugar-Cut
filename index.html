@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SugarCut — Your Personal Sugar Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #faf7f2;
+    --surface: #ffffff;
+    --surface2: #f5f0e8;
+    --border: #e8e0d0;
+    --text: #2c2418;
+    --text-muted: #8a7d6b;
+    --accent: #c8472a;
+    --accent-soft: #f5e6e2;
+    --green: #3a7d44;
+    --green-soft: #e2f0e5;
+    --amber: #d4860a;
+    --amber-soft: #fdf3e0;
+    --shadow: 0 4px 24px rgba(44,36,24,0.08);
+    --shadow-lg: 0 12px 48px rgba(44,36,24,0.14);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── SETUP SCREEN ── */
+  #setup-screen {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #2c2418 0%, #4a3728 50%, #c8472a 100%);
+    padding: 24px;
+  }
+  .setup-card {
+    background: white;
+    border-radius: 24px;
+    padding: 48px 40px;
+    max-width: 440px;
+    width: 100%;
+    box-shadow: var(--shadow-lg);
+    animation: slideUp .5s ease;
+  }
+  .setup-logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem;
+    font-weight: 900;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .setup-logo span { color: var(--text); }
+  .setup-tagline {
+    color: var(--text-muted);
+    font-size: .95rem;
+    margin-bottom: 36px;
+  }
+  .setup-label {
+    font-size: .8rem;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    display: block;
+  }
+  .setup-input {
+    width: 100%;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    color: var(--text);
+    background: var(--bg);
+    transition: border .2s;
+    margin-bottom: 20px;
+    outline: none;
+  }
+  .setup-input:focus { border-color: var(--accent); }
+  .sugar-presets {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  .preset-btn {
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 8px;
+    background: var(--bg);
+    cursor: pointer;
+    text-align: center;
+    transition: all .2s;
+  }
+  .preset-btn:hover, .preset-btn.active {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .preset-btn .val { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+  .preset-btn .lbl { font-size: .7rem; color: var(--text-muted); margin-top: 2px; }
+  .btn-primary {
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .1s, box-shadow .2s;
+    box-shadow: 0 4px 16px rgba(200,71,42,0.35);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(200,71,42,0.45); }
+  .btn-primary:active { transform: translateY(0); }
+
+  /* ── MAIN APP ── */
+  #app { display: none; max-width: 480px; margin: 0 auto; padding: 0 0 100px; }
+
+  /* Header */
+  .app-header {
+    background: linear-gradient(135deg, #2c2418, #4a3728);
+    padding: 48px 24px 32px;
+    color: white;
+    position: relative;
+    overflow: hidden;
+  }
+  .app-header::before {
+    content: '';
+    position: absolute;
+    right: -40px; top: -40px;
+    width: 200px; height: 200px;
+    background: rgba(200,71,42,.25);
+    border-radius: 50%;
+  }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 28px;
+    position: relative;
+  }
+  .header-greeting { font-size: .85rem; opacity: .7; margin-bottom: 2px; }
+  .header-name { font-family: 'Playfair Display', serif; font-size: 1.5rem; font-weight: 700; }
+  .header-streak {
+    background: rgba(255,255,255,.12);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: .85rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Ring */
+  .ring-wrap {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    position: relative;
+  }
+  .ring-container { position: relative; width: 120px; height: 120px; flex-shrink: 0; }
+  .ring-container svg { transform: rotate(-90deg); }
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .ring-consumed { font-size: 1.7rem; font-weight: 700; }
+  .ring-unit { font-size: .7rem; opacity: .7; }
+  .ring-stats { flex: 1; }
+  .ring-stat { margin-bottom: 12px; }
+  .ring-stat-label { font-size: .75rem; opacity: .65; margin-bottom: 4px; }
+  .ring-stat-value { font-size: 1.1rem; font-weight: 600; }
+  .ring-bar {
+    height: 5px;
+    background: rgba(255,255,255,.2);
+    border-radius: 3px;
+    margin-top: 4px;
+    overflow: hidden;
+  }
+  .ring-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width .5s ease;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    background: var(--surface2);
+    padding: 4px;
+    border-radius: 12px;
+    margin: 16px 16px 0;
+  }
+  .tab {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    font-size: .85rem;
+    font-weight: 500;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all .2s;
+    color: var(--text-muted);
+  }
+  .tab.active {
+    background: white;
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0,0,0,.08);
+  }
+
+  /* Panel */
+  .panel { display: none; padding: 16px; }
+  .panel.active { display: block; }
+
+  /* Section */
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    color: var(--text);
+  }
+
+  /* Log Form */
+  .log-form {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+  }
+  .log-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .log-input {
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: .95rem;
+    color: var(--text);
+    background: var(--bg);
+    outline: none;
+    transition: border .2s;
+    width: 100%;
+  }
+  .log-input:focus { border-color: var(--accent); }
+  .sugar-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .btn-add {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 12px 20px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: 100%;
+    transition: transform .1s, box-shadow .2s;
+    box-shadow: 0 3px 12px rgba(200,71,42,.3);
+  }
+  .btn-add:hover { transform: translateY(-1px); }
+
+  /* Quick add */
+  .quick-title { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--text-muted); margin-bottom: 10px; }
+  .quick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .chip {
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: .8rem;
+    font-weight: 500;
+    cursor: pointer;
+    background: var(--surface);
+    transition: all .15s;
+    color: var(--text);
+  }
+  .chip:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .chip .chip-g { color: var(--text-muted); font-size: .72rem; }
+
+  /* Log entries */
+  .log-entries { display: flex; flex-direction: column; gap: 10px; }
+  .log-entry {
+    background: var(--surface);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 2px 8px rgba(0,0,0,.05);
+    animation: slideIn .25s ease;
+  }
+  .entry-info { flex: 1; }
+  .entry-name { font-weight: 500; font-size: .95rem; }
+  .entry-meta { font-size: .78rem; color: var(--text-muted); margin-top: 2px; }
+  .entry-sugar {
+    font-weight: 700;
+    font-size: 1rem;
+    color: var(--accent);
+    margin: 0 14px;
+  }
+  .entry-delete {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 1rem;
+    padding: 4px;
+    border-radius: 6px;
+    transition: color .2s, background .2s;
+  }
+  .entry-delete:hover { color: var(--accent); background: var(--accent-soft); }
+  .empty-state {
+    text-align: center;
+    color: var(--text-muted);
+    padding: 32px;
+    font-size: .9rem;
+  }
+
+  /* History */
+  .history-day {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .history-day-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .history-date { font-weight: 600; font-size: .9rem; }
+  .history-badge {
+    font-size: .78rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 12px;
+  }
+  .badge-good { background: var(--green-soft); color: var(--green); }
+  .badge-warn { background: var(--amber-soft); color: var(--amber); }
+  .badge-over { background: var(--accent-soft); color: var(--accent); }
+  .history-bar-bg {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 6px;
+  }
+  .history-bar-fill { height: 100%; border-radius: 4px; transition: width .4s; }
+  .history-detail { display: flex; justify-content: space-between; font-size: .78rem; color: var(--text-muted); }
+
+  /* Insights */
+  .insight-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+    border-left: 4px solid var(--accent);
+  }
+  .insight-card.green { border-color: var(--green); }
+  .insight-card.amber { border-color: var(--amber); }
+  .insight-title { font-weight: 700; font-size: .95rem; margin-bottom: 6px; }
+  .insight-body { font-size: .85rem; color: var(--text-muted); line-height: 1.6; }
+
+  /* Settings */
+  .settings-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-label { font-size: .9rem; font-weight: 500; }
+  .settings-val { font-size: .9rem; color: var(--text-muted); }
+  .settings-input-inline {
+    width: 80px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: .9rem;
+    text-align: center;
+    outline: none;
+  }
+  .settings-input-inline:focus { border-color: var(--accent); }
+  .btn-save {
+    background: var(--green);
+    color: white;
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 12px 24px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 12px;
+    transition: opacity .2s;
+  }
+  .btn-save:hover { opacity: .88; }
+  .btn-danger {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-sm);
+    padding: 12px 24px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: all .2s;
+    width: 100%;
+  }
+  .btn-danger:hover { background: var(--accent); color: white; }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    background: white;
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding: 8px 0 16px;
+    z-index: 100;
+  }
+  .nav-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    padding: 6px 0;
+    color: var(--text-muted);
+    font-size: .7rem;
+    font-weight: 500;
+    transition: color .2s;
+    border: none;
+    background: none;
+  }
+  .nav-item.active { color: var(--accent); }
+  .nav-icon { font-size: 1.3rem; }
+
+  /* Animations */
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 90px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #2c2418;
+    color: white;
+    padding: 12px 24px;
+    border-radius: 24px;
+    font-size: .88rem;
+    font-weight: 500;
+    opacity: 0;
+    transition: all .3s;
+    z-index: 200;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Weekly chart */
+  .chart-wrap {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+  }
+  .chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 100px;
+    margin-top: 12px;
+  }
+  .chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .chart-bar-outer { width: 100%; background: var(--surface2); border-radius: 4px 4px 0 0; position: relative; overflow: hidden; }
+  .chart-bar-inner { width: 100%; border-radius: 4px 4px 0 0; transition: height .5s; }
+  .chart-day-label { font-size: .68rem; color: var(--text-muted); }
+  .chart-val-label { font-size: .68rem; font-weight: 600; color: var(--text-muted); }
+
+  /* Status colors */
+  .status-ok { color: var(--green); }
+  .status-warn { color: var(--amber); }
+  .status-over { color: var(--accent); }
+
+  /* Responsive tweaks */
+  @media (max-width: 360px) {
+    .setup-card { padding: 32px 24px; }
+    .ring-container { width: 100px; height: 100px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── SETUP SCREEN ── -->
+<div id="setup-screen">
+  <div class="setup-card">
+    <div class="setup-logo">Sugar<span>Cut</span></div>
+    <p class="setup-tagline">Your personal sugar reduction companion — personalised, precise, private.</p>
+
+    <label class="setup-label">Your first name</label>
+    <input type="text" id="setup-name" class="setup-input" placeholder="e.g. Arjun" maxlength="30">
+
+    <label class="setup-label">Daily sugar goal</label>
+    <div class="sugar-presets">
+      <div class="preset-btn active" data-val="25" onclick="selectPreset(this)">
+        <div class="val">25g</div>
+        <div class="lbl">WHO strict</div>
+      </div>
+      <div class="preset-btn" data-val="36" onclick="selectPreset(this)">
+        <div class="val">36g</div>
+        <div class="lbl">AHA men</div>
+      </div>
+      <div class="preset-btn" data-val="24" onclick="selectPreset(this)">
+        <div class="val">24g</div>
+        <div class="lbl">AHA women</div>
+      </div>
+      <div class="preset-btn" data-val="40" onclick="selectPreset(this)">
+        <div class="val">40g</div>
+        <div class="lbl">Moderate</div>
+      </div>
+      <div class="preset-btn" data-val="50" onclick="selectPreset(this)">
+        <div class="val">50g</div>
+        <div class="lbl">Gradual cut</div>
+      </div>
+      <div class="preset-btn" data-val="custom" onclick="selectPreset(this)">
+        <div class="val">Own</div>
+        <div class="lbl">Custom</div>
+      </div>
+    </div>
+    <div id="custom-goal-wrap" style="display:none">
+      <label class="setup-label">Custom daily goal (grams)</label>
+      <input type="number" id="custom-goal-val" class="setup-input" placeholder="e.g. 30" min="5" max="200">
+    </div>
+
+    <button class="btn-primary" onclick="startApp()">Start my journey →</button>
+  </div>
+</div>
+
+<!-- ── MAIN APP ── -->
+<div id="app">
+
+  <!-- Header -->
+  <div class="app-header">
+    <div class="header-top">
+      <div>
+        <div class="header-greeting">Good <span id="time-greet"></span>,</div>
+        <div class="header-name" id="header-name">Friend</div>
+      </div>
+      <div class="header-streak">🔥 <span id="streak-count">0</span> day streak</div>
+    </div>
+    <div class="ring-wrap">
+      <div class="ring-container">
+        <svg viewBox="0 0 120 120" width="120" height="120">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="10"/>
+          <circle id="ring-arc" cx="60" cy="60" r="50" fill="none" stroke="white" stroke-width="10"
+            stroke-linecap="round"
+            stroke-dasharray="314"
+            stroke-dashoffset="314"
+            style="transition: stroke-dashoffset .7s ease, stroke .5s ease"/>
+        </svg>
+        <div class="ring-center" style="color:white">
+          <div class="ring-consumed" id="ring-consumed">0</div>
+          <div class="ring-unit">grams</div>
+        </div>
+      </div>
+      <div class="ring-stats" style="color:white">
+        <div class="ring-stat">
+          <div class="ring-stat-label">Goal</div>
+          <div class="ring-stat-value" id="ring-goal">25g</div>
+        </div>
+        <div class="ring-stat">
+          <div class="ring-stat-label">Remaining</div>
+          <div class="ring-stat-value" id="ring-remain">25g</div>
+          <div class="ring-bar">
+            <div class="ring-bar-fill" id="ring-bar" style="width:0%;background:white"></div>
+          </div>
+        </div>
+        <div class="ring-stat">
+          <div class="ring-stat-label">Status</div>
+          <div class="ring-stat-value" id="ring-status">On track ✓</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('log')">📋 Today</div>
+    <div class="tab" onclick="showTab('history')">📊 History</div>
+    <div class="tab" onclick="showTab('insights')">💡 Insights</div>
+    <div class="tab" onclick="showTab('settings')">⚙️ Settings</div>
+  </div>
+
+  <!-- ── TODAY TAB ── -->
+  <div id="tab-log" class="panel active">
+
+    <div class="log-form">
+      <p class="section-title" style="margin-bottom:16px">Log food / drink</p>
+      <div class="log-row">
+        <input type="text" id="food-name" class="log-input" placeholder="Item name (e.g. Mango juice)">
+      </div>
+      <div class="sugar-row">
+        <input type="number" id="food-sugar" class="log-input" placeholder="Sugar (g)" min="0" step="0.1">
+        <input type="number" id="food-qty" class="log-input" placeholder="Qty / ml (opt.)" min="0">
+      </div>
+      <button class="btn-add" onclick="addEntry()">+ Add to today</button>
+    </div>
+
+    <p class="quick-title">Quick add common items</p>
+    <div class="quick-chips" id="quick-chips"></div>
+
+    <p class="section-title">Today's log <span id="entry-count" style="font-size:.85rem;color:var(--text-muted);font-family:'DM Sans',sans-serif;font-weight:400"></span></p>
+    <div class="log-entries" id="log-entries">
+      <div class="empty-state">No entries yet — start logging above 🍃</div>
+    </div>
+  </div>
+
+  <!-- ── HISTORY TAB ── -->
+  <div id="tab-history" class="panel">
+    <div class="chart-wrap">
+      <p class="section-title" style="margin-bottom:0">7-day overview</p>
+      <div class="chart-bars" id="weekly-chart"></div>
+    </div>
+    <p class="section-title">Daily breakdown</p>
+    <div id="history-list"></div>
+  </div>
+
+  <!-- ── INSIGHTS TAB ── -->
+  <div id="tab-insights" class="panel">
+    <div id="insights-list"></div>
+  </div>
+
+  <!-- ── SETTINGS TAB ── -->
+  <div id="tab-settings" class="panel">
+    <div class="settings-card">
+      <p class="section-title" style="margin-bottom:12px">Profile</p>
+      <div class="settings-row">
+        <span class="settings-label">Name</span>
+        <input type="text" id="set-name" class="settings-input-inline" style="width:140px">
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">Daily sugar goal</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <input type="number" id="set-goal" class="settings-input-inline" min="5" max="200"> <span style="font-size:.85rem;color:var(--text-muted)">g</span>
+        </div>
+      </div>
+      <button class="btn-save" onclick="saveSettings()">Save changes</button>
+    </div>
+
+    <div class="settings-card">
+      <p class="section-title" style="margin-bottom:12px">About SugarCut</p>
+      <p style="font-size:.85rem;color:var(--text-muted);line-height:1.7">
+        All data is stored <strong>locally in your browser</strong> — nothing is sent anywhere.
+        Works offline. Designed to help you reduce added sugar gradually and sustainably.
+        <br><br>
+        <strong>Guidelines used:</strong><br>
+        WHO recommends ≤25g free sugars/day. AHA recommends ≤36g (men) / ≤24g (women). These are added/free sugars, not naturally occurring (e.g. whole fruit).
+      </p>
+    </div>
+
+    <div class="settings-card">
+      <p class="section-title" style="margin-bottom:8px;color:var(--accent)">Data</p>
+      <button class="btn-danger" onclick="exportData()">📤 Export my data (JSON)</button>
+      <button class="btn-danger" style="margin-top:8px;background:white" onclick="resetAll()">🗑 Reset all data</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ──
+let state = {
+  name: '',
+  goal: 25,
+  entries: {},  // { "YYYY-MM-DD": [{id, name, sugar, qty, time}] }
+  streak: 0,
+  lastStreakDate: ''
+};
+
+const QUICK_FOODS = [
+  { name: 'Coke 330ml', sugar: 35 },
+  { name: 'OJ 200ml', sugar: 18 },
+  { name: 'Chai w milk+sugar', sugar: 10 },
+  { name: 'Banana', sugar: 12 },
+  { name: 'White bread 2sl', sugar: 3 },
+  { name: 'Yogurt 100g', sugar: 8 },
+  { name: 'Ketchup 1tbsp', sugar: 4 },
+  { name: 'Mango 100g', sugar: 14 },
+  { name: 'Biscuit 2pcs', sugar: 6 },
+  { name: 'Coffee+sugar', sugar: 4 },
+  { name: 'Sports drink', sugar: 21 },
+  { name: 'Dark choc 30g', sugar: 8 },
+];
+
+// ── STORAGE ──
+function save() { localStorage.setItem('sugarcut_v2', JSON.stringify(state)); }
+function load() {
+  const raw = localStorage.getItem('sugarcut_v2');
+  if (raw) { try { state = { ...state, ...JSON.parse(raw) }; } catch(e){} }
+}
+
+// ── DATE ──
+function today() { return new Date().toISOString().slice(0,10); }
+function todayEntries() { return state.entries[today()] || []; }
+function totalSugar(entries) { return entries.reduce((s,e) => s + parseFloat(e.sugar||0), 0); }
+
+// ── SETUP ──
+let selectedGoal = 25;
+function selectPreset(el) {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const val = el.dataset.val;
+  const cw = document.getElementById('custom-goal-wrap');
+  if (val === 'custom') {
+    cw.style.display = 'block';
+    selectedGoal = null;
+  } else {
+    cw.style.display = 'none';
+    selectedGoal = parseInt(val);
+  }
+}
+
+function startApp() {
+  const name = document.getElementById('setup-name').value.trim();
+  if (!name) { alert('Please enter your name 😊'); return; }
+  let goal = selectedGoal;
+  if (!goal) {
+    goal = parseInt(document.getElementById('custom-goal-val').value);
+    if (!goal || goal < 5) { alert('Please enter a valid goal (5-200g)'); return; }
+  }
+  state.name = name;
+  state.goal = goal;
+  save();
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  initApp();
+}
+
+// ── APP INIT ──
+function initApp() {
+  updateGreeting();
+  updateStreak();
+  renderHeader();
+  renderQuickChips();
+  renderLog();
+  renderHistory();
+  renderInsights();
+  loadSettings();
+}
+
+function updateGreeting() {
+  const h = new Date().getHours();
+  const g = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  document.getElementById('time-greet').textContent = g;
+}
+
+function updateStreak() {
+  const t = today();
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0,10);
+  const todayOk = totalSugar(todayEntries()) <= state.goal;
+  const yesterdayOk = totalSugar(state.entries[yesterday] || []) <= state.goal;
+
+  if (todayOk && state.lastStreakDate !== t) {
+    if (state.lastStreakDate === yesterday) {
+      state.streak++;
+    } else if (!state.lastStreakDate) {
+      state.streak = 1;
+    }
+    state.lastStreakDate = t;
+    save();
+  }
+}
+
+function renderHeader() {
+  document.getElementById('header-name').textContent = state.name;
+  document.getElementById('ring-goal').textContent = state.goal + 'g';
+  const consumed = totalSugar(todayEntries());
+  const remain = Math.max(0, state.goal - consumed);
+  const pct = Math.min(1, consumed / state.goal);
+
+  document.getElementById('ring-consumed').textContent = consumed.toFixed(1);
+  document.getElementById('ring-remain').textContent = remain.toFixed(1) + 'g';
+  document.getElementById('streak-count').textContent = state.streak;
+
+  // Ring arc
+  const circ = 314;
+  const offset = circ - (pct * circ);
+  const arc = document.getElementById('ring-arc');
+  arc.style.strokeDashoffset = offset;
+  arc.style.stroke = pct >= 1 ? '#ff6b4a' : pct >= 0.8 ? '#ffc94a' : 'white';
+
+  // Bar
+  const bar = document.getElementById('ring-bar');
+  bar.style.width = (pct * 100) + '%';
+  bar.style.background = pct >= 1 ? '#ff6b4a' : pct >= 0.8 ? '#ffc94a' : 'white';
+
+  // Status
+  const st = document.getElementById('ring-status');
+  if (pct >= 1) { st.textContent = 'Over goal ⚠️'; }
+  else if (pct >= 0.8) { st.textContent = 'Nearly there 🔶'; }
+  else { st.textContent = 'On track ✓'; }
+}
+
+// ── LOG ──
+function renderQuickChips() {
+  const wrap = document.getElementById('quick-chips');
+  wrap.innerHTML = QUICK_FOODS.map(f =>
+    `<div class="chip" onclick="quickAdd('${f.name.replace(/'/g,"\\'")}',${f.sugar})">
+      ${f.name} <span class="chip-g">${f.sugar}g</span>
+    </div>`
+  ).join('');
+}
+
+function quickAdd(name, sugar) {
+  const id = Date.now();
+  const entry = { id, name, sugar, qty: '', time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) };
+  if (!state.entries[today()]) state.entries[today()] = [];
+  state.entries[today()].push(entry);
+  save();
+  updateStreak();
+  renderHeader();
+  renderLog();
+  renderHistory();
+  renderInsights();
+  toast(`Added ${name} — ${sugar}g sugar`);
+}
+
+function addEntry() {
+  const name = document.getElementById('food-name').value.trim();
+  const sugar = parseFloat(document.getElementById('food-sugar').value);
+  const qty = document.getElementById('food-qty').value;
+  if (!name) { toast('Please enter a food name'); return; }
+  if (isNaN(sugar) || sugar < 0) { toast('Please enter a valid sugar amount'); return; }
+  const id = Date.now();
+  const entry = { id, name, sugar, qty, time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) };
+  if (!state.entries[today()]) state.entries[today()] = [];
+  state.entries[today()].push(entry);
+  save();
+  document.getElementById('food-name').value = '';
+  document.getElementById('food-sugar').value = '';
+  document.getElementById('food-qty').value = '';
+  updateStreak();
+  renderHeader();
+  renderLog();
+  renderHistory();
+  renderInsights();
+  toast(`Logged ${name} — ${sugar}g sugar 🍃`);
+}
+
+function deleteEntry(id) {
+  state.entries[today()] = (state.entries[today()] || []).filter(e => e.id !== id);
+  save();
+  renderHeader();
+  renderLog();
+  renderHistory();
+  renderInsights();
+}
+
+function renderLog() {
+  const entries = todayEntries();
+  const wrap = document.getElementById('log-entries');
+  document.getElementById('entry-count').textContent = entries.length ? `(${entries.length} items)` : '';
+  if (!entries.length) {
+    wrap.innerHTML = '<div class="empty-state">No entries yet — start logging above 🍃</div>';
+    return;
+  }
+  wrap.innerHTML = [...entries].reverse().map(e => `
+    <div class="log-entry">
+      <div class="entry-info">
+        <div class="entry-name">${escHtml(e.name)}</div>
+        <div class="entry-meta">${e.time}${e.qty ? ' · ' + e.qty + (isNaN(e.qty) ? '' : 'ml/g') : ''}</div>
+      </div>
+      <div class="entry-sugar">${parseFloat(e.sugar).toFixed(1)}g</div>
+      <button class="entry-delete" onclick="deleteEntry(${e.id})" title="Remove">✕</button>
+    </div>
+  `).join('');
+}
+
+// ── HISTORY ──
+function renderHistory() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000).toISOString().slice(0,10);
+    days.push(d);
+  }
+
+  // Chart
+  const maxSugar = Math.max(state.goal * 1.5, ...days.map(d => totalSugar(state.entries[d] || [])));
+  const chartEl = document.getElementById('weekly-chart');
+  const dayNames = ['S','M','T','W','T','F','S'];
+  chartEl.innerHTML = days.map(d => {
+    const s = totalSugar(state.entries[d] || []);
+    const pct = maxSugar > 0 ? (s / maxSugar) * 100 : 0;
+    const barH = Math.max(2, pct);
+    const color = s === 0 ? '#e0d8cc' : s <= state.goal ? '#3a7d44' : s <= state.goal * 1.2 ? '#d4860a' : '#c8472a';
+    const dn = dayNames[new Date(d + 'T12:00').getDay()];
+    const isT = d === today();
+    return `<div class="chart-col">
+      <div class="chart-val-label">${s > 0 ? s.toFixed(0) : ''}</div>
+      <div class="chart-bar-outer" style="height:80px">
+        <div class="chart-bar-inner" style="height:${barH}%;background:${color};position:absolute;bottom:0;width:100%"></div>
+      </div>
+      <div class="chart-day-label" style="${isT ? 'font-weight:700;color:var(--accent)' : ''}">${dn}</div>
+    </div>`;
+  }).join('');
+  // Fix bar positioning
+  chartEl.querySelectorAll('.chart-bar-outer').forEach(el => el.style.position = 'relative');
+
+  // List
+  const listEl = document.getElementById('history-list');
+  const dayFull = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  listEl.innerHTML = [...days].reverse().map(d => {
+    const s = totalSugar(state.entries[d] || []);
+    const entries = state.entries[d] || [];
+    const pct = Math.min(100, (s / state.goal) * 100);
+    const color = s <= state.goal ? '#3a7d44' : s <= state.goal * 1.2 ? '#d4860a' : '#c8472a';
+    const badgeClass = s <= state.goal ? 'badge-good' : s <= state.goal * 1.2 ? 'badge-warn' : 'badge-over';
+    const badgeText = s <= state.goal ? '✓ Under goal' : s <= state.goal * 1.2 ? '⚠ Just over' : '✕ Over goal';
+    const isT = d === today();
+    const label = isT ? 'Today' : d === new Date(Date.now()-86400000).toISOString().slice(0,10) ? 'Yesterday' : dayFull[new Date(d+'T12:00').getDay()] + ' ' + d.slice(5);
+    return `<div class="history-day">
+      <div class="history-day-header">
+        <span class="history-date">${label}</span>
+        <span class="history-badge ${badgeClass}">${badgeText}</span>
+      </div>
+      <div class="history-bar-bg">
+        <div class="history-bar-fill" style="width:${pct}%;background:${color}"></div>
+      </div>
+      <div class="history-detail">
+        <span>${s.toFixed(1)}g consumed · ${entries.length} items</span>
+        <span>Goal: ${state.goal}g</span>
+      </div>
+    </div>`;
+  }).join('') || '<div class="empty-state">No history yet</div>';
+}
+
+// ── INSIGHTS ──
+function renderInsights() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000).toISOString().slice(0,10);
+    days.push({ date: d, sugar: totalSugar(state.entries[d] || []) });
+  }
+  const activeDays = days.filter(d => d.sugar > 0);
+  const avg = activeDays.length ? activeDays.reduce((s,d) => s+d.sugar, 0) / activeDays.length : 0;
+  const goalDays = days.filter(d => d.sugar > 0 && d.sugar <= state.goal).length;
+  const todaySugar = totalSugar(todayEntries());
+
+  const cards = [];
+
+  // Streak
+  if (state.streak >= 3) {
+    cards.push({ type: 'green', title: `🔥 ${state.streak}-day streak!`, body: `You've stayed within your sugar goal for ${state.streak} consecutive days. Keep the momentum going — consistency is the key to real change.` });
+  } else if (state.streak === 0) {
+    cards.push({ type: 'red', title: '🚀 Start your streak today', body: `Log your food and stay under ${state.goal}g today to begin your streak. Even a single day under goal counts!` });
+  }
+
+  // Weekly score
+  if (activeDays.length >= 3) {
+    cards.push({ type: goalDays >= 5 ? 'green' : goalDays >= 3 ? 'amber' : 'red',
+      title: `📊 ${goalDays}/7 days under goal this week`,
+      body: goalDays >= 5 ? `Excellent week! You hit your target ${goalDays} out of ${activeDays.length} tracked days. Your weekly average is ${avg.toFixed(1)}g/day.`
+        : `You're building good habits. ${goalDays} days under ${state.goal}g this week. Average: ${avg.toFixed(1)}g/day. Aim for ${goalDays+1}+ next week.`
+    });
+  }
+
+  // Today tip
+  const remain = state.goal - todaySugar;
+  if (remain <= 10 && remain > 0) {
+    cards.push({ type: 'amber', title: '⚠️ Nearly at your limit', body: `Only ${remain.toFixed(1)}g left for today. Avoid sweetened drinks, sauces, or desserts for the rest of the day.` });
+  } else if (todaySugar > state.goal) {
+    cards.push({ type: 'red', title: '📛 Over goal today', body: `You've exceeded your goal by ${(todaySugar - state.goal).toFixed(1)}g. Don't stress — tomorrow is a fresh start. Try swapping sugary drinks for water or plain chai.` });
+  } else if (todaySugar === 0) {
+    cards.push({ type: 'green', title: '📝 Log your first item today', body: `Tracking is the first step to change. Even approximate values help you build awareness of hidden sugars in everyday foods.` });
+  }
+
+  // General tips
+  const tips = [
+    { title: '🥤 Hidden sugar: drinks', body: 'A single 330ml cola has ~35g sugar — more than the WHO\'s entire daily limit. Switching to water, buttermilk (chaas), or plain lime water saves 200+ sugar grams per week.' },
+    { title: '🍚 Watch packaged foods', body: 'Biscuits, bread, sauces, and flavoured yogurts are major hidden sugar sources. Always check the "of which sugars" row on the nutrition label.' },
+    { title: '🌿 Naturally sweet alternatives', body: 'When craving something sweet, try a small piece of fruit — the fibre slows sugar absorption and keeps you fuller longer than juice or sweets.' },
+    { title: '📉 Reduce gradually', body: 'Cutting sugar cold-turkey can increase cravings. Try reducing by 5g per week — within a month your taste buds adapt and you\'ll need less to feel satisfied.' },
+  ];
+  cards.push(tips[new Date().getDay() % tips.length]);
+
+  document.getElementById('insights-list').innerHTML = cards.map(c =>
+    `<div class="insight-card ${c.type === 'green' ? 'green' : c.type === 'amber' ? 'amber' : ''}">
+      <div class="insight-title">${c.title}</div>
+      <div class="insight-body">${c.body}</div>
+    </div>`
+  ).join('');
+}
+
+// ── SETTINGS ──
+function loadSettings() {
+  document.getElementById('set-name').value = state.name;
+  document.getElementById('set-goal').value = state.goal;
+}
+function saveSettings() {
+  const n = document.getElementById('set-name').value.trim();
+  const g = parseInt(document.getElementById('set-goal').value);
+  if (!n) { toast('Name cannot be empty'); return; }
+  if (!g || g < 5 || g > 200) { toast('Goal must be between 5-200g'); return; }
+  state.name = n;
+  state.goal = g;
+  save();
+  renderHeader();
+  toast('Settings saved ✓');
+}
+
+// ── TABS ──
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['log','history','insights','settings'][i] === id);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  if (id === 'history') renderHistory();
+  if (id === 'insights') renderInsights();
+}
+
+// ── UTILS ──
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'sugarcut-data.json'; a.click();
+  URL.revokeObjectURL(url);
+  toast('Data exported 📤');
+}
+
+function resetAll() {
+  if (!confirm('This will delete ALL your SugarCut data. Are you sure?')) return;
+  localStorage.removeItem('sugarcut_v2');
+  location.reload();
+}
+
+// ── BOOT ──
+load();
+if (state.name) {
+  document.getElementById('setup-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  initApp();
+}
+</script>
+</body>
+</html>
